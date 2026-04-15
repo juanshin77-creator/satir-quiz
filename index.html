@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>薩提爾跨世代溝通測驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f5f3ff; /* 淡紫色背景 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 絕對不殘留狀態的選項卡設計 */
+        .option-card {
+            transition: all 0.2s ease;
+            border: 2px solid #ede9fe;
+        }
+
+        .option-card:active {
+            transform: scale(0.98);
+            background-color: #f5f3ff;
+        }
+
+        .option-card.selected {
+            background-color: #ede9fe;
+            border-color: #8b5cf6;
+        }
+        
+        .primary-btn {
+            background-color: #6d28d9;
+            transition: background-color 0.2s;
+        }
+        
+        .primary-btn:hover {
+            background-color: #5b21b6;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex justify-center min-h-screen items-start pt-10">
+    <div class="max-w-2xl w-full">
+        <div class="bg-white rounded-[2rem] shadow-xl p-8 md:p-12">
+            
+            <div id="welcome-screen" class="flex flex-col items-center text-center">
+                <div class="bg-violet-600 p-6 rounded-3xl mb-8 shadow-lg shadow-violet-200">
+                    <svg class="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                    </svg>
+                </div>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4 tracking-wide">薩提爾跨世代溝通測驗</h1>
+                <p class="text-gray-500 text-lg mb-10 leading-relaxed">覺察你在面對主管或長輩壓力時的「生存姿態」。<br>碩士班專屬版：結合雷達圖數據分析。</p>
+                <button onclick="startQuiz()" class="primary-btn w-full text-white rounded-2xl py-4 font-bold text-xl shadow-md flex justify-center items-center gap-2">
+                    開啟壓力模擬
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+            <div id="quiz-screen" class="hidden">
+                <div class="mb-8">
+                    <div class="flex justify-between text-sm text-gray-500 mb-2 font-bold">
+                        <span id="progress-text">題數進度</span>
+                    </div>
+                    <div class="w-full bg-violet-100 rounded-full h-2">
+                        <div id="progress-bar" class="bg-violet-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <h2 id="question-text" class="text-2xl font-bold text-gray-800 mb-8 leading-snug">載入題目中...</h2>
+                <div id="options-container" class="space-y-4 mb-8"></div>
+                <button id="next-button" class="primary-btn w-full text-white rounded-2xl py-4 font-bold text-lg disabled:opacity-40 disabled:cursor-not-allowed" disabled>確認並前往下一題</button>
+            </div>
+
+            <div id="result-screen" class="hidden flex flex-col items-center">
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">你的生存姿態分析</h2>
+                <p class="text-gray-500 mb-8">以下是你在壓力情境下的溝通慣性雷達圖</p>
+                
+                <div class="w-full max-w-md mb-8">
+                    <canvas id="radarChart"></canvas>
+                </div>
+
+                <div id="result-description" class="bg-violet-50 p-6 rounded-2xl mb-8 w-full text-gray-700 leading-relaxed">
+                    </div>
+
+                <button onclick="location.reload()" class="w-full bg-gray-200 text-gray-800 hover:bg-gray-300 rounded-2xl py-4 font-bold transition-colors">重新測驗</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // 測驗題庫 (可依需求抽換或擴充)
+        const quizData = [
+            {
+                question: "情境：指導教授/主管對你的報告進度感到不滿，並在會議中嚴厲質疑。當下你的第一直覺反應是：",
+                options: [
+                    { text: "立刻道歉，覺得是自己不夠好，想辦法順從對方的要求。", type: "placating" },
+                    { text: "覺得對方也不講理，內心防衛，甚至想反駁對方的指導方式。", type: "blaming" },
+                    { text: "面無表情地拿出數據或文獻，試圖用客觀事實來論證自己的進度是合理的。", type: "computing" },
+                    { text: "試圖轉移話題，打圓場，或者假裝沒聽到核心的批評。", type: "distracting" }
+                ]
+            },
+            {
+                question: "情境：團隊合作時，有人完全沒做份內的事，導致進度嚴重落後。這時你會：",
+                options: [
+                    { text: "默默把對方的工作撿起來做完，不想破壞團隊和諧。", type: "placating" },
+                    { text: "直接指出對方的錯誤，認為他必須為這個失誤負全責。", type: "blaming" },
+                    { text: "分析目前的時程表與工作分配，冷靜地重新規劃SOP以彌補進度。", type: "computing" },
+                    { text: "開玩笑帶過尷尬氣氛，或是聊起其他不相關的專案。", type: "distracting" }
+                ]
+            },
+            {
+                question: "情境：在職場或學術環境中，當你感到極大壓力且快要撐不下去時，你通常會：",
+                options: [
+                    { text: "不敢求救，怕別人覺得我能力很差、造成別人麻煩。", type: "placating" },
+                    { text: "抱怨環境、制度或身邊的人不幫忙，覺得大家都在拖累我。", type: "blaming" },
+                    { text: "告訴自己必須遵守專業規範，忽視情緒，繼續按表操課。", type: "computing" },
+                    { text: "滑手機、看影片或找人閒聊，讓自己暫時逃避這個情境。", type: "distracting" }
+                ]
+            }
+        ];
+
+        // 計分板 (討好、指責、超理智、打岔)
+        let scores = { placating: 0, blaming: 0, computing: 0, distracting: 0 };
+        let currentQuestionIndex = 0;
+        let selectedOptionData = null;
+
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const nextButton = document.getElementById('next-button');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        function startQuiz() {
+            welcomeScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= quizData.length) {
+                showResults();
+                return;
+            }
+
+            const currentQuestion = quizData[currentQuestionIndex];
+            questionText.textContent = `Q${currentQuestionIndex + 1}. ${currentQuestion.question}`;
+            
+            // 狀態完全重置
+            optionsContainer.innerHTML = ''; 
+            selectedOptionData = null; 
+            nextButton.disabled = true;
+
+            // 更新進度
+            progressText.textContent = `進度：${currentQuestionIndex + 1} / ${quizData.length}`;
+            progressBar.style.width = `${((currentQuestionIndex + 1) / quizData.length) * 100}%`;
+
+            // 產生選項
+            currentQuestion.options.forEach((option, index) => {
+                const card = document.createElement('div');
+                card.className = 'option-card bg-white rounded-2xl p-5 cursor-pointer text-gray-700 font-medium text-[1.1rem] flex items-center shadow-sm';
+                card.innerHTML = `<span>${option.text}</span>`;
+                card.onclick = () => selectOption(card, option);
+                optionsContainer.appendChild(card);
+            });
+        }
+
+        function selectOption(cardElement, option) {
+            // 清除所有選項的選取狀態
+            const allCards = optionsContainer.querySelectorAll('.option-card');
+            allCards.forEach(card => card.classList.remove('selected'));
+
+            // 加上選取狀態
+            cardElement.classList.add('selected');
+            selectedOptionData = option;
+            nextButton.disabled = false;
+        }
+
+        nextButton.onclick = () => {
+            if (selectedOptionData) {
+                // 計分
+                scores[selectedOptionData.type] += 1;
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        };
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            renderChart();
+            renderDescription();
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['討好型', '指責型', '超理智型', '打岔型'],
+                    datasets: [{
+                        label: '壓力下的生存姿態',
+                        data: [scores.placating, scores.blaming, scores.computing, scores.distracting],
+                        backgroundColor: 'rgba(139, 92, 246, 0.3)',
+                        borderColor: 'rgba(109, 40, 217, 1)',
+                        pointBackgroundColor: 'rgba(109, 40, 217, 1)',
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, display: false },
+                            pointLabels: { font: { size: 14, family: "'Noto Sans TC', sans-serif", weight: 'bold' } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function renderDescription() {
+            const desc = document.getElementById('result-description');
+            desc.innerHTML = `
+                <h3 class="font-bold text-lg text-violet-800 mb-2">💡 分析建議：</h3>
+                <p>薩提爾模式提醒我們，這些姿態沒有絕對的好壞，而是我們在求生存時的習慣。看見雷達圖的分布，是覺察的第一步。未來的目標是走向「一致型」：在壓力下，能同時照顧到「自己」、「他人」與「情境」。</p>
+            `;
+        }
+    </script>
+</body>
+</html>
